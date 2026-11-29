@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Quản Lý Sửa Chữa">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Quản Lý Sửa Chữa</title>
+<script src="xlsx.full.min.js"></script>
+<style>
+:root{
+  --primary:#2563eb;
+  --primary-dark:#1d4ed8;
+  --accent:#06b6d4;
+  --bg:#f1f5f9;
+  --card:#ffffff;
+  --text:#0f172a;
+  --muted:#64748b;
+  --border:#e2e8f0;
+  --success:#16a34a;
+  --warning:#d97706;
+  --danger:#dc2626;
+  --info:#0891b2;
+  --radius:14px;
+  --shadow:0 4px 14px rgba(15,23,42,.08);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:15px}
+body{display:flex;flex-direction:column;overflow:hidden}
+header{background:linear-gradient(135deg,var(--primary),var(--accent));color:#fff;padding:calc(14px + env(safe-area-inset-top,0px)) 16px 14px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 8px rgba(0,0,0,.15);z-index:10}
+header h1{font-size:18px;font-weight:700}
+header .subtitle{font-size:12px;opacity:.9}
+header button{background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}
+main{flex:1;overflow-y:auto;padding:14px 14px 90px}
+.view{display:none}
+.view.active{display:block}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px;margin-bottom:12px}
+.card-title{font-size:14px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.stat{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px}
+.stat .label{font-size:12px;color:var(--muted);margin-bottom:4px}
+.stat .value{font-size:20px;font-weight:800}
+.stat .sub{font-size:11px;color:var(--muted);margin-top:2px}
+.stat.primary .value{color:var(--primary)}
+.stat.success .value{color:var(--success)}
+.stat.warning .value{color:var(--warning)}
+.stat.danger .value{color:var(--danger)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:none;border-radius:10px;padding:10px 14px;font-size:14px;font-weight:600;cursor:pointer;transition:.15s}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-primary:hover{background:var(--primary-dark)}
+.btn-success{background:var(--success);color:#fff}
+.btn-danger{background:var(--danger);color:#fff}
+.btn-ghost{background:transparent;color:var(--primary);border:1px solid var(--border)}
+.btn-sm{padding:6px 10px;font-size:12px;border-radius:8px}
+.btn-block{width:100%}
+.input,.select,.textarea{width:100%;padding:11px 12px;border:1px solid var(--border);border-radius:10px;font-size:15px;background:#fff;color:var(--text);outline:none;transition:.15s}
+.input:focus,.select:focus,.textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+.textarea{min-height:70px;resize:vertical}
+label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px;margin-top:10px}
+label:first-child{margin-top:0}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.search-bar{display:flex;gap:8px;margin-bottom:12px}
+.search-bar .input{flex:1}
+.chip{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.chip-received{background:#e0e7ff;color:#3730a3}
+.chip-repairing{background:#fef3c7;color:#92400e}
+.chip-waiting{background:#fce7f3;color:#9d174d}
+.chip-done{background:#dcfce7;color:#166534}
+.chip-returned{background:#e2e8f0;color:#475569}
+.chip-cancelled{background:#fee2e2;color:#991b1b}
+.record-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px;margin-bottom:10px;cursor:pointer;transition:.15s}
+.record-card:active{transform:scale(.99)}
+.record-card .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px}
+.record-card .name{font-weight:700;font-size:15px}
+.record-card .meta{font-size:12px;color:var(--muted);line-height:1.5}
+.record-card .row{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.record-card .debt{font-weight:700;color:var(--danger)}
+.empty{text-align:center;padding:40px 20px;color:var(--muted)}
+.empty .icon{font-size:48px;margin-bottom:8px}
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--border);display:flex;justify-content:space-around;padding:6px 0 calc(10px + env(safe-area-inset-bottom,0px));z-index:20;box-shadow:0 -2px 10px rgba(0,0,0,.05)}
+.nav-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted);font-size:11px;font-weight:600;cursor:pointer;padding:4px}
+.nav-item.active{color:var(--primary)}
+.nav-item .icon{font-size:20px}
+.toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:100;opacity:0;pointer-events:none;transition:.2s}
+.toast.show{opacity:1}
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center;z-index:50}
+.modal-backdrop.show{display:flex}
+.modal{background:#fff;width:100%;max-height:90vh;border-radius:20px 20px 0 0;overflow-y:auto;padding:16px;animation:slideUp .25s}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.modal-header h2{font-size:17px}
+.modal-close{background:none;border:none;font-size:22px;cursor:pointer;color:var(--muted)}
+.chat{display:flex;flex-direction:column;height:calc(100vh - 180px)}
+.chat-messages{flex:1;overflow-y:auto;padding:10px 0}
+.msg{margin-bottom:10px;display:flex}
+.msg.user{justify-content:flex-end}
+.msg .bubble{max-width:80%;padding:10px 12px;border-radius:14px;font-size:14px;line-height:1.5;white-space:pre-wrap}
+.msg.user .bubble{background:var(--primary);color:#fff;border-bottom-right-radius:4px}
+.msg.ai .bubble{background:#fff;color:var(--text);border:1px solid var(--border);border-bottom-left-radius:4px}
+.chat-input{display:flex;gap:8px;padding-top:8px;border-top:1px solid var(--border)}
+.chat-input .input{flex:1}
+.chips-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chip-btn{background:#fff;border:1px solid var(--border);border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer}
+.chip-btn:hover{border-color:var(--primary);color:var(--primary)}
+.report-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px}
+.report-row:last-child{border-bottom:none}
+.bar{height:10px;border-radius:5px;background:var(--primary);margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:8px 6px;text-align:left;border-bottom:1px solid var(--border)}
+th{color:var(--muted);font-weight:700;font-size:12px}
+.settings-section{margin-bottom:16px}
+.settings-section h3{font-size:14px;font-weight:700;margin-bottom:8px;color:var(--primary)}
+@media(min-width:600px){main{max-width:600px;margin:0 auto}}
+.ad-banner{position:fixed;bottom:calc(62px + env(safe-area-inset-bottom,0px));left:0;right:0;background:#fff;border-top:1px solid var(--border);padding:4px 8px;display:none;align-items:center;gap:8px;z-index:15;box-shadow:0 -2px 8px rgba(0,0,0,.08)}
+.ad-banner.show{display:flex}
+.ad-banner img{height:40px;width:auto;border-radius:6px}
+.ad-banner .ad-text{flex:1;font-size:12px;color:var(--muted)}
+.ad-banner .ad-close{background:none;border:none;font-size:16px;cursor:pointer;color:var(--muted)}
+.ad-interstitial{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:80;padding:20px}
+.ad-interstitial.show{display:flex}
+.ad-interstitial .box{background:#fff;width:100%;height:100%;max-width:100%;padding:0;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
+.ad-interstitial .ad-head{padding:10px 14px;display:flex;justify-content:space-between;align-items:center;background:#fff;border-bottom:1px solid var(--border)}
+.ad-interstitial iframe{flex:1;width:100%;border:none;background:#f1f5f9}
+.ad-interstitial .countdown{font-size:13px;color:var(--muted);margin:0}
+.ad-interstitial .skip{display:none}
+.ad-interstitial .skip.show{display:inline-block;margin:10px}
+.settings-section .ad-preview{margin-top:8px;padding:8px;border:1px dashed var(--border);border-radius:8px;font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="headerTitle">Quản Lý Sửa Chữa</h1>
+    <div class="subtitle" id="headerSub">Sửa chữa & công nợ khách hàng</div>
+  </div>
+  <button id="btnExport">Xuất</button>
+</header>
+
+<main>
+<!-- HOME -->
+<div id="view-home" class="view active">
+  <div class="stat-grid">
+    <div class="stat primary"><div class="label">Tổng phiếu</div><div class="value" id="st-total">0</div><div class="sub">Tất cả máy nhận</div></div>
+    <div class="stat warning"><div class="label">Đang xử lý</div><div class="value" id="st-active">0</div><div class="sub">Sửa + chờ linh kiện</div></div>
+    <div class="stat danger"><div class="label">Công nợ</div><div class="value" id="st-debt">0</div><div class="sub">Chưa thanh toán</div></div>
+    <div class="stat success"><div class="label">Doanh thu</div><div class="value" id="st-paid">0</div><div class="sub">Đã thu</div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Máy quá hạn trả</div>
+    <div id="overdue-list"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Nhận gần đây</div>
+    <div id="recent-list"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Trạng thái</div>
+    <div id="status-summary"></div>
+  </div>
+</div>
+
+<!-- LIST -->
+<div id="view-list" class="view">
+  <div class="search-bar">
+    <input class="input" id="searchInput" placeholder="Tìm tên, SĐT, IMEI, máy...">
+    <select class="select" id="filterStatus" style="width:130px">
+      <option value="">Tất cả</option>
+      <option value="received">Đã nhận</option>
+      <option value="repairing">Đang sửa</option>
+      <option value="waiting">Chờ linh kiện</option>
+      <option value="done">Sửa xong</option>
+      <option value="returned">Đã trả</option>
+      <option value="cancelled">Hủy</option>
+    </select>
+  </div>
+  <div id="list-container"></div>
+</div>
+
+<!-- FORM -->
+<div id="view-form" class="view">
+  <div class="card">
+    <h2 id="formTitle" style="font-size:18px;margin-bottom:10px">Thêm phiếu mới</h2>
+    <input type="hidden" id="f-id">
+    <label>Tên khách hàng *</label>
+    <input class="input" id="f-name" placeholder="Nguyễn Văn A">
+    <div class="form-row">
+      <div>
+        <label>SĐT</label>
+        <input class="input" id="f-phone" placeholder="0901234567" inputmode="tel">
+      </div>
+      <div>
+        <label>Máy / Model</label>
+        <input class="input" id="f-device" placeholder="iPhone 12">
+      </div>
+    </div>
+    <label>IMEI / Serial</label>
+    <input class="input" id="f-imei" placeholder="35xxxxxxxxxxxxx">
+    <label>Mô tả lỗi</label>
+    <textarea class="textarea" id="f-issue" placeholder="Máy không lên nguồn..."></textarea>
+    <div class="form-row">
+      <div>
+        <label>Ngày nhận</label>
+        <input class="input" id="f-received" type="date">
+      </div>
+      <div>
+        <label>Ngày trả dự kiến</label>
+        <input class="input" id="f-return" type="date">
+      </div>
+    </div>
+    <div class="form-row">
+      <div>
+        <label>Bảo hành</label>
+        <input class="input" id="f-warranty" placeholder="3 tháng">
+      </div>
+      <div>
+        <label>Trạng thái</label>
+        <select class="select" id="f-status">
+          <option value="received">Đã nhận</option>
+          <option value="repairing">Đang sửa</option>
+          <option value="waiting">Chờ linh kiện</option>
+          <option value="done">Sửa xong</option>
+          <option value="returned">Đã trả</option>
+          <option value="cancelled">Hủy</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div>
+        <label>Chi phí (đ)</label>
+        <input class="input" id="f-cost" type="number" inputmode="numeric" placeholder="0">
+      </div>
+      <div>
+        <label>Đã thanh toán (đ)</label>
+        <input class="input" id="f-paid" type="number" inputmode="numeric" placeholder="0">
+      </div>
+    </div>
+    <label>Ghi chú</label>
+    <textarea class="textarea" id="f-notes" placeholder="Linh kiện, mật khẩu máy..."></textarea>
+    <div style="display:flex;gap:8px;margin-top:14px">
+      <button class="btn btn-primary btn-block" id="btnSave">Lưu</button>
+      <button class="btn btn-ghost" id="btnCancelForm">Hủy</button>
+    </div>
+    <div id="formExtra" style="margin-top:10px"></div>
+  </div>
+</div>
+
+<!-- DETAIL -->
+<div id="view-detail" class="view">
+  <div id="detail-container"></div>
+</div>
+
+<!-- REPORTS -->
+<div id="view-reports" class="view">
+  <div class="card">
+    <div class="card-title">Tổng quan tài chính</div>
+    <div id="rep-finance"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Theo trạng thái</div>
+    <div id="rep-status"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Top công nợ khách hàng</div>
+    <div id="rep-debtors"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Máy nhận theo tháng</div>
+    <div id="rep-monthly"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Máy quá hạn</div>
+    <div id="rep-overdue"></div>
+  </div>
+</div>
+
+<!-- AI -->
+<div id="view-ai" class="view">
+  <div class="card" style="margin-bottom:8px">
+    <div class="chips-row">
+      <button class="chip-btn" data-q="Tổng công nợ là bao nhiêu?">Công nợ</button>
+      <button class="chip-btn" data-q="Có bao nhiêu máy đang sửa?">Đang sửa</button>
+      <button class="chip-btn" data-q="Máy nào quá hạn trả?">Quá hạn</button>
+      <button class="chip-btn" data-q="Top khách nợ nhiều nhất">Top nợ</button>
+      <button class="chip-btn" data-q="Thống kê tổng quan">Tổng quan</button>
+      <button class="chip-btn" data-q="Trợ giúp">Trợ giúp</button>
+    </div>
+  </div>
+  <div class="chat">
+    <div class="chat-messages" id="chatMessages"></div>
+    <div class="chat-input">
+      <input class="input" id="chatInput" placeholder="Hỏi AI về công nợ, máy sửa...">
+      <button class="btn btn-primary" id="btnSendChat">Gửi</button>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS -->
+<div id="view-settings" class="view">
+  <div class="card">
+    <div class="settings-section">
+      <h3>Thông tin cửa hàng</h3>
+      <label>Tên cửa hàng</label>
+      <input class="input" id="s-shopname" placeholder="Cửa hàng sửa chữa">
+    </div>
+    <div class="settings-section">
+      <h3>AI (tùy chọn)</h3>
+      <label>API Key (OpenAI/Gemini-compatible)</label>
+      <input class="input" id="s-apikey" placeholder="sk-..." type="password">
+      <label>Base URL</label>
+      <input class="input" id="s-baseurl" placeholder="https://api.openai.com/v1">
+      <label>Model</label>
+      <input class="input" id="s-model" placeholder="gpt-4o-mini">
+      <p style="font-size:12px;color:var(--muted);margin-top:6px">Để trống để dùng AI nội bộ (rule-based). API key lưu cục bộ trên máy.</p>
+    </div>
+    <div class="settings-section">
+      <h3>Dữ liệu</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-ghost btn-sm" id="btnImport">Nhập file (JSON/Excel)</button>
+        <button class="btn btn-danger btn-sm" id="btnClearData">Xóa toàn bộ dữ liệu</button>
+      </div>
+      <input type="file" id="fileImport" accept="*/*" style="display:none">
+    </div>
+    <button class="btn btn-primary btn-block" id="btnSaveSettings">Lưu cài đặt</button>
+  </div>
+</div>
+</main>
+
+<div class="ad-banner" id="adBanner">
+  <img id="adBannerImg" src="" alt="ads" style="display:none">
+  <div class="ad-text" id="adBannerText">Quảng cáo</div>
+  <a id="adBannerLink" href="#" target="_blank" style="display:none"></a>
+
+</div>
+<div class="ad-interstitial" id="adInterstitial">
+  <div class="box">
+    <div class="ad-head">
+      <div class="countdown" id="adCountdown">Bạn có thể đóng sau 5 giây...</div>
+      <button class="btn btn-ghost btn-sm skip" id="adSkip">Đóng quảng cáo</button>
+    </div>
+    <iframe id="adInterstitialFrame" src="" style="flex:1;width:100%;border:none;background:#f1f5f9"></iframe>
+    <div style="padding:8px 14px;text-align:center">
+      <div id="adInterstitialText" style="margin-bottom:6px"></div>
+      <a id="adInterstitialLink" href="#" target="_blank" class="btn btn-primary btn-sm" style="display:none">Xem thêm</a>
+    </div>
+  </div>
+</div>
+<nav class="bottom-nav">
+  <div class="nav-item active" data-view="home"><div class="icon">🏠</div><div>Trang chủ</div></div>
+  <div class="nav-item" data-view="list"><div class="icon">📋</div><div>Danh sách</div></div>
+  <div class="nav-item" data-view="form" id="navAdd"><div class="icon">➕</div><div>Thêm</div></div>
+  <div class="nav-item" data-view="reports"><div class="icon">📊</div><div>Báo cáo</div></div>
+  <div class="nav-item" data-view="ai"><div class="icon">🤖</div><div>AI</div></div>
+  <div class="nav-item" data-view="settings"><div class="icon">⚙️</div><div>Cài đặt</div></div>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<!-- Detail modal not needed; use view -->
+
+<script>
+window.onerror=function(msg,src,line,col,err){ try{ document.body.innerHTML='<pre style="padding:20px;color:#dc2626;font-size:13px">Lỗi JS: '+msg+' (dòng '+line+')</pre>'; }catch(e){} return false; };
+// ---------- State ----------
+const STORAGE_KEY = 'qn_records_v1';
+const SETTINGS_KEY = 'qn_settings_v1';
+let records = [];
+// ====== CẤU HÌNH QUẢNG CÁO (sửa tại đây khi có link nhà cung cấp) ======
+// mode: 'self' = ảnh+link, 'snippet' = mã JS/HTML, 'off' = tắt
+const AD_CONFIG = {
+  mode: 'self',
+  img: '',
+  link: 'https://uplcm.com/4/12370233',
+  name: 'Quảng cáo',
+  snippet: '',
+  freq: 30,            // phút giữa các interstitial
+  interstitial: true   // bật quảng cáo toàn màn hình
+};
+// =====================================================================
+let settings = { shopName:'', apiKey:'', baseUrl:'https://api.openai.com/v1', model:'gpt-4o-mini' };
+let currentView = 'home';
+let editingId = null;
+let chatHistory = [];
+
+const STATUS = {
+  received: {label:'Đã nhận', cls:'chip-received'},
+  repairing: {label:'Đang sửa', cls:'chip-repairing'},
+  waiting: {label:'Chờ linh kiện', cls:'chip-waiting'},
+  done: {label:'Sửa xong', cls:'chip-done'},
+  returned: {label:'Đã trả', cls:'chip-returned'},
+  cancelled: {label:'Hủy', cls:'chip-cancelled'}
+};
+
+function loadRecords(){ try{ records = JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]'); }catch(e){ records=[]; } }
+function saveRecords(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); }
+function loadSettings(){ try{ const s=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}'); settings=Object.assign(settings,s); }catch(e){} }
+function saveSettings(){ localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
+
+function uid(){ return 'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+function money(n){ n=Number(n)||0; return n.toLocaleString('vi-VN')+'đ'; }
+function fmtDate(d){ if(!d) return '-'; const x=new Date(d); if(isNaN(x)) return d; return x.toLocaleDateString('vi-VN'); }
+function today(){ return new Date().toISOString().slice(0,10); }
+function debt(r){ return (Number(r.cost)||0)-(Number(r.paid)||0); }
+function isActive(r){ return r.status==='repairing' || r.status==='waiting' || r.status==='received' || r.status==='done'; }
+
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2200); }
+
+// ---------- Navigation ----------
+function showView(name){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active', n.dataset.view===name));
+  currentView=name;
+  if(name==='home') renderHome();
+  if(name==='list') renderList();
+  if(name==='reports') renderReports();
+  if(name==='settings') renderSettings();
+  if(name==='form' && !editingId) resetForm();
+}
+document.querySelectorAll('.nav-item').forEach(n=> n.addEventListener('click', ()=>{ if(n.dataset.view==='form'){ editingId=null; resetForm(); } showView(n.dataset.view); }));
+
+// ---------- Home ----------
+function renderHome(){
+  const total=records.length;
+  const active=records.filter(r=>r.status==='repairing'||r.status==='waiting'||r.status==='received'||r.status==='done').length;
+  const debtSum=records.reduce((s,r)=>s+debt(r),0);
+  const paidSum=records.reduce((s,r)=>s+(Number(r.paid)||0),0);
+  document.getElementById('st-total').textContent=total;
+  document.getElementById('st-active').textContent=active;
+  document.getElementById('st-debt').textContent=money(debtSum);
+  document.getElementById('st-paid').textContent=money(paidSum);
+  // overdue
+  const overdue=records.filter(r=>r.returnDate && r.returnDate < today() && r.status!=='returned' && r.status!=='cancelled');
+  const ol=document.getElementById('overdue-list');
+  if(overdue.length===0){ ol.innerHTML='<div class="empty" style="padding:10px">Không có máy quá hạn</div>'; }
+  else { ol.innerHTML=overdue.map(r=>`<div class="record-card" onclick="openDetail('${r.id}')"><div class="top"><div class="name">${esc(r.customerName)}</div><span class="chip ${STATUS[r.status].cls}">${STATUS[r.status].label}</span></div><div class="meta">${esc(r.device||'-')} • IMEI ${esc(r.imei||'-')}<br>Hạn trả: ${fmtDate(r.returnDate)} • Nợ: ${money(debt(r))}</div></div>`).join(''); }
+  // recent
+  const recent=[...records].sort((a,b)=>(b.receivedDate||'').localeCompare(a.receivedDate||'')).slice(0,5);
+  const rl=document.getElementById('recent-list');
+  if(recent.length===0){ rl.innerHTML='<div class="empty" style="padding:10px">Chưa có phiếu nào. Nhấn ➕ để thêm.</div>'; }
+  else { rl.innerHTML=recent.map(r=>`<div class="record-card" onclick="openDetail('${r.id}')"><div class="top"><div class="name">${esc(r.customerName)}</div><span class="chip ${STATUS[r.status].cls}">${STATUS[r.status].label}</span></div><div class="meta">${esc(r.device||'-')} • ${fmtDate(r.receivedDate)} • Nợ: ${money(debt(r))}</div></div>`).join(''); }
+  // status summary
+  const ss=document.getElementById('status-summary');
+  const counts={};
+  Object.keys(STATUS).forEach(k=>counts[k]=0);
+  records.forEach(r=>{ if(counts[r.status]!==undefined) counts[r.status]++; });
+  ss.innerHTML=Object.keys(STATUS).map(k=>`<div class="report-row"><span><span class="chip ${STATUS[k].cls}">${STATUS[k].label}</span></span><span><b>${counts[k]}</b></span></div>`).join('');
+}
+
+// ---------- List ----------
+function renderList(){
+  const q=document.getElementById('searchInput').value.trim().toLowerCase();
+  const st=document.getElementById('filterStatus').value;
+  let filtered=records.filter(r=>{
+    if(st && r.status!==st) return false;
+    if(q){
+      const hay=[r.customerName,r.phone,r.imei,r.device,r.issue,r.notes].join(' ').toLowerCase();
+      if(!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  filtered.sort((a,b)=>(b.receivedDate||'').localeCompare(a.receivedDate||''));
+  const c=document.getElementById('list-container');
+  if(filtered.length===0){ c.innerHTML='<div class="empty"><div class="icon">📭</div>Không tìm thấy phiếu</div>'; return; }
+  c.innerHTML=filtered.map(r=>`
+    <div class="record-card" onclick="openDetail('${r.id}')">
+      <div class="top">
+        <div>
+          <div class="name">${esc(r.customerName)}</div>
+          <div class="meta">${esc(r.phone||'')} ${r.device?'• '+esc(r.device):''}</div>
+        </div>
+        <span class="chip ${STATUS[r.status].cls}">${STATUS[r.status].label}</span>
+      </div>
+      <div class="meta">IMEI: ${esc(r.imei||'-')}<br>Nhận: ${fmtDate(r.receivedDate)}${r.returnDate?' • Hạn: '+fmtDate(r.returnDate):''}</div>
+      <div class="row">
+        <div class="meta">Chi phí: ${money(r.cost)} • Đã thu: ${money(r.paid)}</div>
+        <div class="debt">${money(debt(r))}</div>
+      </div>
+    </div>`).join('');
+}
+document.getElementById('searchInput').addEventListener('input', renderList);
+document.getElementById('filterStatus').addEventListener('change', renderList);
+
+// ---------- Form ----------
+function resetForm(){
+  editingId=null;
+  document.getElementById('formTitle').textContent='Thêm phiếu mới';
+  ['f-id','f-name','f-phone','f-device','f-imei','f-issue','f-warranty','f-notes'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('f-received').value=today();
+  document.getElementById('f-return').value='';
+  document.getElementById('f-status').value='received';
+  document.getElementById('f-cost').value='';
+  document.getElementById('f-paid').value='';
+  document.getElementById('formExtra').innerHTML='';
+}
+function openEdit(id){
+  const r=records.find(x=>x.id===id);
+  if(!r) return;
+  editingId=id;
+  document.getElementById('formTitle').textContent='Sửa phiếu';
+  document.getElementById('f-id').value=r.id;
+  document.getElementById('f-name').value=r.customerName||'';
+  document.getElementById('f-phone').value=r.phone||'';
+  document.getElementById('f-device').value=r.device||'';
+  document.getElementById('f-imei').value=r.imei||'';
+  document.getElementById('f-issue').value=r.issue||'';
+  document.getElementById('f-received').value=r.receivedDate||today();
+  document.getElementById('f-return').value=r.returnDate||'';
+  document.getElementById('f-warranty').value=r.warranty||'';
+  document.getElementById('f-status').value=r.status||'received';
+  document.getElementById('f-cost').value=r.cost||'';
+  document.getElementById('f-paid').value=r.paid||'';
+  document.getElementById('f-notes').value=r.notes||'';
+  // extra actions
+  document.getElementById('formExtra').innerHTML=`<button class="btn btn-danger btn-block" id="btnDeleteRec">Xóa phiếu này</button>`;
+  document.getElementById('btnDeleteRec').onclick=()=>{ if(confirm('Xóa phiếu này?')){ records=records.filter(x=>x.id!==id); saveRecords(); toast('Đã xóa'); showView('list'); } };
+  showView('form');
+}
+document.getElementById('btnSave').addEventListener('click', ()=>{
+  const name=document.getElementById('f-name').value.trim();
+  if(!name){ toast('Vui lòng nhập tên khách'); return; }
+  const data={
+    id: editingId || uid(),
+    customerName:name,
+    phone:document.getElementById('f-phone').value.trim(),
+    device:document.getElementById('f-device').value.trim(),
+    imei:document.getElementById('f-imei').value.trim(),
+    issue:document.getElementById('f-issue').value.trim(),
+    receivedDate:document.getElementById('f-received').value,
+    returnDate:document.getElementById('f-return').value,
+    warranty:document.getElementById('f-warranty').value.trim(),
+    status:document.getElementById('f-status').value,
+    cost:document.getElementById('f-cost').value,
+    paid:document.getElementById('f-paid').value,
+    notes:document.getElementById('f-notes').value.trim(),
+    updatedAt:new Date().toISOString()
+  };
+  if(!data.receivedDate) data.receivedDate=today();
+  if(editingId){
+    const idx=records.findIndex(x=>x.id===editingId);
+    if(idx>=0){ records[idx]=Object.assign({},records[idx],data); }
+    toast('Đã cập nhật');
+  } else {
+    data.createdAt=new Date().toISOString();
+    records.unshift(data);
+    toast('Đã thêm phiếu');
+  }
+  saveRecords();
+  editingId=null;
+  showView('list');
+});
+document.getElementById('btnCancelForm').addEventListener('click', ()=>{ editingId=null; showView('list'); });
+
+// ---------- Detail ----------
+function openDetail(id){
+  const r=records.find(x=>x.id===id);
+  if(!r) return;
+  const d=debt(r);
+  const c=document.getElementById('detail-container');
+  c.innerHTML=`
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <h2 style="font-size:18px">${esc(r.customerName)}</h2>
+        <span class="chip ${STATUS[r.status].cls}">${STATUS[r.status].label}</span>
+      </div>
+      <div class="report-row"><span>📞 SĐT</span><span>${esc(r.phone||'-')}</span></div>
+      <div class="report-row"><span>📱 Máy</span><span>${esc(r.device||'-')}</span></div>
+      <div class="report-row"><span>🔢 IMEI</span><span>${esc(r.imei||'-')}</span></div>
+      <div class="report-row"><span>🔧 Lỗi</span><span style="text-align:right;max-width:60%">${esc(r.issue||'-')}</span></div>
+      <div class="report-row"><span>📅 Ngày nhận</span><span>${fmtDate(r.receivedDate)}</span></div>
+      <div class="report-row"><span>📅 Hạn trả</span><span>${fmtDate(r.returnDate)}</span></div>
+      <div class="report-row"><span>🛡 Bảo hành</span><span>${esc(r.warranty||'-')}</span></div>
+      <div class="report-row"><span>💰 Chi phí</span><span>${money(r.cost)}</span></div>
+      <div class="report-row"><span>✅ Đã thu</span><span>${money(r.paid)}</span></div>
+      <div class="report-row"><span>📌 Công nợ</span><span style="color:var(--danger);font-weight:700">${money(d)}</span></div>
+      <div class="report-row"><span>📝 Ghi chú</span><span style="text-align:right;max-width:60%">${esc(r.notes||'-')}</span></div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-primary btn-block" onclick="openEdit('${r.id}')">Sửa</button>
+      <button class="btn btn-success" onclick="deliverMachine('${r.id}')">Đã sửa & giao</button>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button class="btn btn-ghost btn-sm" onclick="quickStatus('${r.id}','repairing')">Đang sửa</button>
+      <button class="btn btn-ghost btn-sm" onclick="quickStatus('${r.id}','done')">Sửa xong</button>
+      <button class="btn btn-ghost btn-sm" onclick="quickStatus('${r.id}','waiting')">Chờ linh kiện</button>
+    </div>
+  `;
+  showView('detail');
+}
+function quickStatus(id,st){ const r=records.find(x=>x.id===id); if(!r) return; r.status=st; r.updatedAt=new Date().toISOString(); saveRecords(); toast('Đã cập nhật trạng thái'); openDetail(id); }
+function deliverMachine(id){
+  const r=records.find(x=>x.id===id); if(!r) return;
+  const cost=Number(r.cost)||0;
+  const paid=Number(r.paid)||0;
+  const remaining=cost-paid;
+  if(!confirm('Máy đã sửa xong và giao cho khách.\nKhách đã thanh toán?')){
+    r.status='returned'; r.updatedAt=new Date().toISOString(); saveRecords();
+    toast('Đã giao. Còn nợ: '+money(debt(r)));
+    openDetail(id); return;
+  }
+  const input=prompt('Khách thanh toán bao nhiêu? (Còn lại: '+money(remaining)+')', remaining);
+  if(input===null){ r.status='returned'; r.updatedAt=new Date().toISOString(); saveRecords(); toast('Đã giao. Còn nợ: '+money(debt(r))); openDetail(id); return; }
+  const amt=Number(input)||0;
+  r.paid=paid+amt;
+  r.status='returned';
+  r.updatedAt=new Date().toISOString();
+  saveRecords();
+  const d=debt(r);
+  toast(d<=0 ? 'Đã giao. Thanh toán đủ → doanh thu' : 'Đã giao. Còn nợ: '+money(d));
+  openDetail(id);
+}
+
+// ---------- Reports ----------
+function renderReports(){
+  const debtSum=records.reduce((s,r)=>s+debt(r),0);
+  const costSum=records.reduce((s,r)=>s+(Number(r.cost)||0),0);
+  const paidSum=records.reduce((s,r)=>s+(Number(r.paid)||0),0);
+  document.getElementById('rep-finance').innerHTML=`
+    <div class="report-row"><span>Tổng chi phí</span><span>${money(costSum)}</span></div>
+    <div class="report-row"><span>Đã thu</span><span style="color:var(--success)">${money(paidSum)}</span></div>
+    <div class="report-row"><span>Công nợ</span><span style="color:var(--danger);font-weight:700">${money(debtSum)}</span></div>
+    <div class="report-row"><span>Tỉ lệ thu</span><span>${costSum?Math.round(paidSum/costSum*100):0}%</span></div>
+  `;
+  const counts={};
+  Object.keys(STATUS).forEach(k=>counts[k]=0);
+  records.forEach(r=>{ if(counts[r.status]!==undefined) counts[r.status]++; });
+  const max=Math.max(1,...Object.values(counts));
+  document.getElementById('rep-status').innerHTML=Object.keys(STATUS).map(k=>`
+    <div style="margin-bottom:8px">
+      <div class="report-row" style="border:none;padding:0"><span><span class="chip ${STATUS[k].cls}">${STATUS[k].label}</span></span><span>${counts[k]}</span></div>
+      <div class="bar" style="width:${counts[k]/max*100}%"></div>
+    </div>`).join('');
+  // top debtors
+  const debtors=records.filter(r=>debt(r)>0).sort((a,b)=>debt(b)-debt(a)).slice(0,8);
+  const db=document.getElementById('rep-debtors');
+  if(debtors.length===0){ db.innerHTML='<div class="empty" style="padding:10px">Không có công nợ</div>'; }
+  else { db.innerHTML=debtors.map(r=>`<div class="report-row"><span>${esc(r.customerName)}<br><small style="color:var(--muted)">${esc(r.phone||'')}</small></span><span style="color:var(--danger);font-weight:700">${money(debt(r))}</span></div>`).join(''); }
+  // monthly
+  const months={};
+  records.forEach(r=>{ const m=(r.receivedDate||'').slice(0,7); if(m){ months[m]=(months[m]||0)+1; } });
+  const mkeys=Object.keys(months).sort();
+  const mmax=Math.max(1,...Object.values(months));
+  const mm=document.getElementById('rep-monthly');
+  if(mkeys.length===0){ mm.innerHTML='<div class="empty" style="padding:10px">Chưa có dữ liệu</div>'; }
+  else { mm.innerHTML=mkeys.map(m=>`<div style="margin-bottom:8px"><div class="report-row" style="border:none;padding:0"><span>${m}</span><span>${months[m]} máy</span></div><div class="bar" style="width:${months[m]/mmax*100}%"></div></div>`).join(''); }
+  // overdue
+  const overdue=records.filter(r=>r.returnDate && r.returnDate<today() && r.status!=='returned' && r.status!=='cancelled');
+  const od=document.getElementById('rep-overdue');
+  if(overdue.length===0){ od.innerHTML='<div class="empty" style="padding:10px">Không có máy quá hạn</div>'; }
+  else { od.innerHTML=overdue.map(r=>`<div class="report-row"><span>${esc(r.customerName)}<br><small style="color:var(--muted)">${esc(r.device||'')} • Hạn ${fmtDate(r.returnDate)}</small></span><span style="color:var(--danger)">${money(debt(r))}</span></div>`).join(''); }
+}
+
+// ---------- Settings ----------
+function renderSettings(){
+  document.getElementById('s-shopname').value=settings.shopName||'';
+  document.getElementById('s-apikey').value=settings.apiKey||'';
+  document.getElementById('s-baseurl').value=settings.baseUrl||'';
+  document.getElementById('s-model').value=settings.model||'';
+}
+document.getElementById('btnSaveSettings').addEventListener('click', ()=>{
+  settings.shopName=document.getElementById('s-shopname').value.trim();
+  settings.apiKey=document.getElementById('s-apikey').value.trim();
+  settings.baseUrl=document.getElementById('s-baseurl').value.trim()||'https://api.openai.com/v1';
+  settings.model=document.getElementById('s-model').value.trim()||'gpt-4o-mini';
+  saveSettings();
+  toast('Đã lưu cài đặt');
+  if(settings.shopName) document.getElementById('headerTitle').textContent=settings.shopName;
+  applyAds();
+});
+document.getElementById('btnClearData').addEventListener('click', ()=>{
+  if(confirm('Xóa toàn bộ dữ liệu? Không thể khôi phục.')){
+    records=[]; saveRecords(); toast('Đã xóa dữ liệu'); renderHome();
+  }
+});
+document.getElementById('btnImport').addEventListener('click', ()=>document.getElementById('fileImport').click());
+const STATUS_LABEL_TO_KEY={};
+Object.keys(STATUS).forEach(k=>{ STATUS_LABEL_TO_KEY[STATUS[k].label]=k; });
+function mapImportedRow(row){
+  const statusLabel=row['Trạng thái']||row['Trang thai']||'';
+  const status=STATUS_LABEL_TO_KEY[statusLabel] || row['status'] || 'received';
+  return {
+    id: row['ID']||row['id']||uid(),
+    customerName: row['Tên khách']||row['Ten khach']||row['customerName']||'',
+    phone: row['SĐT']||row['SDT']||row['phone']||'',
+    device: row['Máy/Model']||row['May/Model']||row['device']||'',
+    imei: row['IMEI/Serial']||row['imei']||'',
+    issue: row['Mô tả lỗi']||row['Mo ta loi']||row['issue']||'',
+    receivedDate: row['Ngày nhận']||row['Ngay nhan']||row['receivedDate']||today(),
+    returnDate: row['Hạn trả']||row['Han tra']||row['returnDate']||'',
+    warranty: row['Bảo hành']||row['Bao hanh']||row['warranty']||'',
+    status: status,
+    cost: row['Chi phí (đ)']!=null?row['Chi phí (đ)']:(row['cost']!=null?row['cost']:0),
+    paid: row['Đã thu (đ)']!=null?row['Đã thu (đ)']:(row['paid']!=null?row['paid']:0),
+    notes: row['Ghi chú']||row['Ghi chu']||row['notes']||'',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  };
+}
+document.getElementById('fileImport').addEventListener('change', (e)=>{
+  const f=e.target.files[0]; if(!f) return;
+  const name=f.name.toLowerCase();
+  if(name.endsWith('.json')){
+    const reader=new FileReader();
+    reader.onload=()=>{ try{ const data=JSON.parse(reader.result); if(Array.isArray(data)){ records=data; saveRecords(); toast('Đã nhập '+data.length+' phiếu'); renderHome(); } else toast('File không hợp lệ'); }catch(err){ toast('Lỗi đọc file'); } };
+    reader.readAsText(f);
+  } else {
+    const reader=new FileReader();
+    reader.onload=()=>{
+      try{
+        if(typeof XLSX==='undefined'){ toast('Chưa tải được thư viện Excel'); return; }
+        const wb=XLSX.read(reader.result, {type:'array'});
+        const ws=wb.Sheets[wb.SheetNames[0]];
+        const data=XLSX.utils.sheet_to_json(ws, {defval:''});
+        if(!data.length){ toast('Sheet trống'); return; }
+        toast('Đọc '+data.length+' dòng, cột: '+Object.keys(data[0]).slice(0,3).join(','));
+        const mapped=data.map(mapImportedRow).filter(r=>r.customerName);
+        if(mapped.length){ records=mapped; saveRecords(); toast('Đã nhập '+mapped.length+' phiếu từ Excel'); renderHome(); }
+        else toast('Không map được dữ liệu. Kiểm tra tiêu đề cột.');
+      }catch(err){ toast('Lỗi đọc Excel: '+err.message); console.error(err); }
+    };
+    reader.readAsArrayBuffer(f);
+  }
+  e.target.value='';
+});
+document.getElementById('btnExport').addEventListener('click', ()=>{
+  if(typeof XLSX==='undefined'){ toast('Chưa tải được thư viện Excel'); return; }
+  const rows=records.map(r=>({
+    'ID': r.id||'',
+    'Tên khách': r.customerName||'',
+    'SĐT': r.phone||'',
+    'Máy/Model': r.device||'',
+    'IMEI/Serial': r.imei||'',
+    'Mô tả lỗi': r.issue||'',
+    'Ngày nhận': r.receivedDate||'',
+    'Hạn trả': r.returnDate||'',
+    'Bảo hành': r.warranty||'',
+    'Trạng thái': (STATUS[r.status]||{}).label||r.status||'',
+    'Chi phí (đ)': Number(r.cost)||0,
+    'Đã thu (đ)': Number(r.paid)||0,
+    'Công nợ (đ)': debt(r),
+    'Ghi chú': r.notes||''
+  }));
+  const ws=XLSX.utils.json_to_sheet(rows);
+  // set column widths
+  ws['!cols']=[{wch:20},{wch:12},{wch:16},{wch:18},{wch:24},{wch:12},{wch:12},{wch:12},{wch:14},{wch:12},{wch:12},{wch:12},{wch:24}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Sửa chữa');
+  // summary sheet
+  const debtSum=records.reduce((s,r)=>s+debt(r),0);
+  const costSum=records.reduce((s,r)=>s+(Number(r.cost)||0),0);
+  const paidSum=records.reduce((s,r)=>s+(Number(r.paid)||0),0);
+  const summary=[
+    ['Báo cáo sửa chữa & công nợ', ''],
+    ['Ngày xuất', today()],
+    ['', ''],
+    ['Tổng phiếu', records.length],
+    ['Tổng chi phí', costSum],
+    ['Đã thu (doanh thu)', paidSum],
+    ['Công nợ', debtSum],
+  ];
+  const ws2=XLSX.utils.aoa_to_sheet(summary);
+  ws2['!cols']=[{wch:28},{wch:16}];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Tổng quan');
+  const fname='sua_chua_'+today()+'.xlsx';
+  const b64=XLSX.write(wb, {bookType:'xlsx', type:'base64'});
+  if(window.Android && window.Android.saveFile){
+    const res=window.Android.saveFile(fname, b64);
+    toast('Đã lưu: '+res);
+  } else {
+    XLSX.writeFile(wb, fname);
+    toast('Đã xuất file Excel');
+  }
+});
+
+// ---------- AI ----------
+function addMsg(role,text){
+  chatHistory.push({role,text});
+  const box=document.getElementById('chatMessages');
+  const div=document.createElement('div');
+  div.className='msg '+role;
+  div.innerHTML=`<div class="bubble">${esc(text).replace(/\n/g,'<br>')}</div>`;
+  box.appendChild(div);
+  box.scrollTop=box.scrollHeight;
+}
+function localAI(text){
+  const t=text.toLowerCase().trim();
+  const recs=records;
+  if(t.includes('trợ giúp')||t.includes('help')||t.includes('hướng dẫn')){
+    return "Tôi có thể giúp bạn:\n• Tổng công nợ, đã thu, chi phí\n• Số máy đang sửa / chờ linh kiện / sửa xong\n• Máy quá hạn trả\n• Tìm khách theo tên/SĐT/IMEI\n• Top khách nợ nhiều\n• Thống kê theo tháng\n\nHãy hỏi ví dụ: \"Tổng công nợ là bao nhiêu?\", \"Máy của Nguyễn Văn A\", \"IMEI 35xxx\".";
+  }
+  if(t.includes('tổng quan')||t.includes('thống kê')){
+    const total=recs.length;
+    const active=recs.filter(r=>r.status==='repairing'||r.status==='waiting').length;
+    const done=recs.filter(r=>r.status==='done').length;
+    const returned=recs.filter(r=>r.status==='returned').length;
+    const debtSum=recs.reduce((s,r)=>s+debt(r),0);
+    const paidSum=recs.reduce((s,r)=>s+(Number(r.paid)||0),0);
+    return `📊 Tổng quan:\n• Tổng phiếu: ${total}\n• Đang sửa: ${active}\n• Sửa xong: ${done}\n• Đã trả: ${returned}\n• Công nợ: ${money(debtSum)}\n• Đã thu: ${money(paidSum)}`;
+  }
+  if(t.includes('công nợ')){
+    const debtSum=recs.reduce((s,r)=>s+debt(r),0);
+    const debtors=recs.filter(r=>debt(r)>0).sort((a,b)=>debt(b)-debt(a));
+    let msg=`📌 Tổng công nợ: ${money(debtSum)} (${debtors.length} khách còn nợ)\n`;
+    if(debtors.length){ msg+="\nTop nợ:\n"+debtors.slice(0,5).map(r=>`• ${r.customerName}: ${money(debt(r))}`).join('\n'); }
+    return msg;
+  }
+  if(t.includes('đang sửa')||t.includes('dang sua')){
+    const list=recs.filter(r=>r.status==='repairing');
+    return `🔧 Đang sửa: ${list.length} máy\n`+list.map(r=>`• ${r.customerName} - ${r.device||''} (${r.phone||''})`).join('\n');
+  }
+  if(t.includes('chờ linh kiện')||t.includes('cho linh kien')||t.includes('waiting')){
+    const list=recs.filter(r=>r.status==='waiting');
+    return `⏳ Chờ linh kiện: ${list.length} máy\n`+list.map(r=>`• ${r.customerName} - ${r.device||''}`).join('\n');
+  }
+  if(t.includes('sửa xong')||t.includes('sua xong')||t.includes('done')){
+    const list=recs.filter(r=>r.status==='done');
+    return `✅ Sửa xong (chờ trả): ${list.length} máy\n`+list.map(r=>`• ${r.customerName} - ${r.device||''}`).join('\n');
+  }
+  if(t.includes('quá hạn')||t.includes('qua han')||t.includes('overdue')){
+    const overdue=recs.filter(r=>r.returnDate && r.returnDate<today() && r.status!=='returned' && r.status!=='cancelled');
+    if(overdue.length===0) return "🎉 Không có máy quá hạn.";
+    return `⚠️ ${overdue.length} máy quá hạn:\n`+overdue.map(r=>`• ${r.customerName} - ${r.device||''} (hạn ${fmtDate(r.returnDate)})`).join('\n');
+  }
+  if(t.includes('top') && (t.includes('nợ')||t.includes('no'))){
+    const debtors=recs.filter(r=>debt(r)>0).sort((a,b)=>debt(b)-debt(a)).slice(0,10);
+    if(debtors.length===0) return "Không có công nợ.";
+    return "🏆 Top khách nợ:\n"+debtors.map((r,i)=>`${i+1}. ${r.customerName}: ${money(debt(r))}`).join('\n');
+  }
+  // search by imei
+  const imeiMatch=t.match(/imei\s*[: ]?\s*(\w+)/);
+  if(imeiMatch){
+    const q=imeiMatch[1].toLowerCase();
+    const found=recs.filter(r=>(r.imei||'').toLowerCase().includes(q));
+    if(found.length) return found.map(r=>`📱 ${r.customerName} • ${r.device||''}\nIMEI: ${r.imei}\nTrạng thái: ${STATUS[r.status].label}\nNợ: ${money(debt(r))}`).join('\n\n');
+    return "Không tìm thấy IMEI này.";
+  }
+  // search by name/phone keyword
+  const words=t.replace(/[?.,!]/g,'').split(/\s+/).filter(w=>w.length>2);
+  // try to find records matching any word
+  let found=[];
+  for(const r of recs){
+    const hay=[r.customerName,r.phone,r.device,r.imei].join(' ').toLowerCase();
+    if(words.some(w=>hay.includes(w)) && words.length>=1){ found.push(r); }
+  }
+  // avoid false positives for generic words
+  const generic=['máy','khách','phiếu','tìm','xem','cho','biết','bao','nhiêu','của','có','không'];
+  const meaningful=words.filter(w=>!generic.includes(w));
+  if(meaningful.length>0){
+    found=recs.filter(r=>{
+      const hay=[r.customerName,r.phone,r.device,r.imei].join(' ').toLowerCase();
+      return meaningful.some(w=>hay.includes(w));
+    });
+  }
+  if(found.length>0 && found.length<=10){
+    return `🔍 Tìm thấy ${found.length} phiếu:\n`+found.map(r=>`• ${r.customerName} (${r.phone||'-'}) - ${r.device||''} [${STATUS[r.status].label}] Nợ ${money(debt(r))}`).join('\n');
+  }
+  if(found.length>10){
+    return `Tìm thấy ${found.length} phiếu, vui lòng tìm cụ thể hơn (tên/SĐT/IMEI).`;
+  }
+  return "Xin lỗi, tôi chưa hiểu. Gõ \"trợ giúp\" để xem các câu hỏi mẫu, hoặc cấu hình API key AI trong Cài đặt để dùng AI nâng cao.";
+}
+async function sendAI(){
+  const input=document.getElementById('chatInput');
+  const text=input.value.trim();
+  if(!text) return;
+  input.value='';
+  addMsg('user', text);
+  // try remote if key present
+  if(settings.apiKey){
+    try{
+      const msgs=[{role:'system',content:'Bạn là trợ lý quản lý công nợ cửa hàng sửa chữa. Trả lời ngắn gọn bằng tiếng Việt. Dữ liệu: '+JSON.stringify(records.map(r=>({name:r.customerName,phone:r.phone,device:r.device,imei:r.imei,status:r.status,cost:r.cost,paid:r.paid,debt:debt(r),received:r.receivedDate,return:r.returnDate})))}];
+      // include recent chat
+      chatHistory.slice(-6).forEach(m=>{ msgs.push({role: m.role==='user'?'user':'assistant', content:m.text}); });
+      msgs.push({role:'user',content:text});
+      const res=await fetch(settings.baseUrl.replace(/\/$/,'')+'/chat/completions',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','Authorization':'Bearer '+settings.apiKey},
+        body:JSON.stringify({model:settings.model,messages:msgs,temperature:0.3})
+      });
+      if(!res.ok) throw new Error('HTTP '+res.status);
+      const data=await res.json();
+      const reply=data.choices?.[0]?.message?.content || 'Không có phản hồi.';
+      addMsg('ai', reply);
+      return;
+    }catch(err){
+      addMsg('ai', '⚠️ Lỗi gọi AI: '+err.message+'. Dùng AI nội bộ.');
+    }
+  }
+  // local fallback
+  setTimeout(()=>addMsg('ai', localAI(text)), 200);
+}
+document.getElementById('btnSendChat').addEventListener('click', sendAI);
+document.getElementById('chatInput').addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ e.preventDefault(); sendAI(); } });
+document.querySelectorAll('.chip-btn').forEach(b=> b.addEventListener('click', ()=>{ document.getElementById('chatInput').value=b.dataset.q; sendAI(); }));
+
+// ---------- Ads ----------
+const AD_LAST_KEY='qn_ad_last_v1';
+function updateAdPreview(){ /* noop */ }
+function renderBanner(){
+  const banner=document.getElementById('adBanner');
+  if(!banner) return;
+  if(AD_CONFIG.mode==='off'){ banner.classList.remove('show'); return; }
+  if(AD_CONFIG.mode==='self'){
+    const img=document.getElementById('adBannerImg');
+    const text=document.getElementById('adBannerText');
+    const link=document.getElementById('adBannerLink');
+    if(AD_CONFIG.img){ img.src=AD_CONFIG.img; img.style.display='block'; } else img.style.display='none';
+    text.textContent=AD_CONFIG.name||'Quảng cáo';
+    if(AD_CONFIG.link && AD_CONFIG.link!=='#'){ link.href=AD_CONFIG.link; link.style.display='inline'; link.textContent='Xem'; } else link.style.display='none';
+    banner.classList.add('show');
+  } else if(AD_CONFIG.mode==='snippet'){
+    // inject snippet into banner text area
+    const text=document.getElementById('adBannerText');
+    text.innerHTML=AD_CONFIG.snippet||'Quảng cáo';
+    document.getElementById('adBannerImg').style.display='none';
+    banner.classList.add('show');
+  }
+}
+function applyAds(){
+  renderBanner();
+  updateAdPreview();
+}
+let adTimer=null;
+function scheduleInterstitial(){
+  if(adTimer) clearInterval(adTimer);
+  if(!AD_CONFIG.interstitial || AD_CONFIG.mode==='off') return;
+  adTimer=setInterval(checkInterstitial, 30000);
+  checkInterstitial();
+}
+function checkInterstitial(){
+  if(!AD_CONFIG.interstitial || AD_CONFIG.mode==='off') return;
+  const last=Number(localStorage.getItem(AD_LAST_KEY)||0);
+  const freq=(AD_CONFIG.freq||30)*60*1000;
+  if(Date.now()-last < freq) return;
+  showInterstitial();
+}
+function showInterstitial(){
+  const modal=document.getElementById('adInterstitial');
+  if(!modal) return;
+  const frame=document.getElementById('adInterstitialFrame');
+  const text=document.getElementById('adInterstitialText');
+  const link=document.getElementById('adInterstitialLink');
+  const skip=document.getElementById('adSkip');
+  const cd=document.getElementById('adCountdown');
+  if(frame){
+    if(AD_CONFIG.link && AD_CONFIG.link!=='#'){ frame.src=AD_CONFIG.link; frame.style.display='block'; }
+    else frame.style.display='none';
+  }
+  text.textContent=AD_CONFIG.name||'Quảng cáo';
+  if(AD_CONFIG.link && AD_CONFIG.link!=='#'){ link.href=AD_CONFIG.link; link.style.display='inline-block'; } else link.style.display='none';
+  skip.classList.remove('show');
+  modal.classList.add('show');
+  let sec=5;
+  cd.textContent=`Bạn có thể đóng sau ${sec} giây...`;
+  const iv=setInterval(()=>{
+    sec--;
+    if(sec<=0){ cd.textContent='Bạn có thể đóng quảng cáo'; skip.classList.add('show'); clearInterval(iv); }
+    else cd.textContent=`Bạn có thể đóng sau ${sec} giây...`;
+  },1000);
+  const close=()=>{ modal.classList.remove('show'); clearInterval(iv); localStorage.setItem(AD_LAST_KEY,String(Date.now())); };
+  skip.onclick=close;
+  // auto close after 15s if not closed
+  setTimeout(()=>{ if(modal.classList.contains('show')) close(); },15000);
+}
+
+
+function openAd(){ if(!AD_CONFIG.link || AD_CONFIG.link==='#') return; if(window.Android && window.Android.openUrl) window.Android.openUrl(AD_CONFIG.link); else window.open(AD_CONFIG.link,'_blank'); }
+const _adBannerEl=document.getElementById('adBanner');
+if(_adBannerEl) _adBannerEl.addEventListener('click', openAd);
+const _adInterstitialLinkEl=document.getElementById('adInterstitialLink');
+if(_adInterstitialLinkEl){ _adInterstitialLinkEl.addEventListener('click', (e)=>{ e.preventDefault(); openAd(); }); }
+
+// ---------- Utils ----------
+function esc(s){ if(s==null) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// ---------- Init ----------
+if(typeof XLSX==='undefined'){ console.warn('XLSX not loaded'); }
+loadRecords();
+loadSettings();
+if(settings.shopName) document.getElementById('headerTitle').textContent=settings.shopName;
+renderHome();
+applyAds();
+// Quảng cáo được mở ở tầng Android (MainActivity) khi khởi động app
+if(typeof XLSX==='undefined') toast('Thư viện Excel chưa tải được');
+// PWA: đăng ký service worker (chỉ chạy khi host qua http/https)
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+addMsg('ai','Xin chào! Tôi là trợ lý AI quản lý công nợ. Gõ "trợ giúp" để biết tôi có thể làm gì, hoặc cấu hình API key trong Cài đặt để dùng AI nâng cao.');
+</script>
+</body>
+</html>
