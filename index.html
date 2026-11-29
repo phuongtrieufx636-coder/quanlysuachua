@@ -984,7 +984,11 @@ loadSettings();
 if(settings.shopName) document.getElementById('headerTitle').textContent=settings.shopName;
 renderHome();
 applyAds();
-// Quảng cáo được mở ở tầng Android (MainActivity) khi khởi động app
+// Quảng cáo: app native (Android) mở link ở tầng hệ thống; trên web thì hiện interstitial full màn
+const isNativeApp = !!(window.Android && window.Android.openUrl);
+if(!isNativeApp && AD_CONFIG.interstitial && AD_CONFIG.mode!=='off'){
+  setTimeout(()=>{ try{ showInterstitial(); }catch(e){} }, 400);
+}
 if(typeof XLSX==='undefined') toast('Thư viện Excel chưa tải được');
 // PWA: đăng ký service worker (chỉ chạy khi host qua http/https)
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
