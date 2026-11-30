@@ -137,7 +137,7 @@ th{color:var(--muted);font-weight:700;font-size:12px}
 <header>
   <div>
     <h1 id="headerTitle">Quản Lý Sửa Chữa</h1>
-    <div class="subtitle" id="headerSub">Sửa chữa & công nợ khách hàng</div>
+    <div class="subtitle" id="headerSub">v2.0 — Sửa chữa & công nợ khách hàng</div>
   </div>
   <button id="btnExport">Xuất</button>
 </header>
@@ -382,6 +382,7 @@ th{color:var(--muted);font-weight:700;font-size:12px}
 
 <script>
 window.onerror=function(msg,src,line,col,err){ try{ document.body.innerHTML='<pre style="padding:20px;color:#dc2626;font-size:13px">Lỗi JS: '+msg+' (dòng '+line+')</pre>'; }catch(e){} return false; };
+setTimeout(function(){ if(window.Android){ try{ alert('App v2.0 đã tải'); }catch(e){} } }, 300);
 // ---------- State ----------
 const STORAGE_KEY = 'qn_records_v1';
 const SETTINGS_KEY = 'qn_settings_v1';
