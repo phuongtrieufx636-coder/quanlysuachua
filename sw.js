@@ -1,4 +1,4 @@
-const CACHE = 'qlsc-v5';
+const CACHE = 'qlsc-v6';
 const ASSETS = [
   './',
   './index.html',
