@@ -232,12 +232,22 @@ th{color:var(--muted);font-weight:700;font-size:12px}
     </div>
     <div class="form-row">
       <div>
-        <label>Chi phí (đ)</label>
-        <input class="input" id="f-cost" type="number" inputmode="numeric" placeholder="0">
+        <label>Vốn (đ)</label>
+        <input class="input" id="f-capital" type="number" inputmode="numeric" placeholder="0" oninput="calcProfit()">
       </div>
+      <div>
+        <label>Chi phí (đ)</label>
+        <input class="input" id="f-cost" type="number" inputmode="numeric" placeholder="0" oninput="calcProfit()">
+      </div>
+    </div>
+    <div class="form-row">
       <div>
         <label>Đã thanh toán (đ)</label>
         <input class="input" id="f-paid" type="number" inputmode="numeric" placeholder="0">
+      </div>
+      <div>
+        <label>Lãi (tự tính, đ)</label>
+        <input class="input" id="f-profit" type="number" placeholder="0" disabled>
       </div>
     </div>
     <label>Ghi chú</label>
@@ -253,6 +263,18 @@ th{color:var(--muted);font-weight:700;font-size:12px}
 <!-- DETAIL -->
 <div id="view-detail" class="view">
   <div id="detail-container"></div>
+</div>
+
+<!-- DEBT LIST -->
+<div id="view-debt" class="view">
+  <div class="search-bar">
+    <input class="input" id="debtSearch" placeholder="Tìm tên, SĐT, IMEI...">
+  </div>
+  <div class="card">
+    <div class="report-row"><span>Tổng công nợ</span><span id="debt-total" style="color:var(--danger);font-weight:700">0đ</span></div>
+    <div class="report-row"><span>Số khách còn nợ</span><span id="debt-count">0</span></div>
+  </div>
+  <div id="debt-list"></div>
 </div>
 
 <!-- REPORTS -->
@@ -309,14 +331,8 @@ th{color:var(--muted);font-weight:700;font-size:12px}
       <input class="input" id="s-shopname" placeholder="Cửa hàng sửa chữa">
     </div>
     <div class="settings-section">
-      <h3>AI (tùy chọn)</h3>
-      <label>API Key (OpenAI/Gemini-compatible)</label>
-      <input class="input" id="s-apikey" placeholder="sk-..." type="password">
-      <label>Base URL</label>
-      <input class="input" id="s-baseurl" placeholder="https://api.openai.com/v1">
-      <label>Model</label>
-      <input class="input" id="s-model" placeholder="gpt-4o-mini">
-      <p style="font-size:12px;color:var(--muted);margin-top:6px">Để trống để dùng AI nội bộ (rule-based). API key lưu cục bộ trên máy.</p>
+      <h3>AI</h3>
+      <p style="font-size:13px;color:var(--muted)">Trợ lý AI hoạt động nội bộ (rule-based), không cần API key, không gửi dữ liệu ra ngoài.</p>
     </div>
     <div class="settings-section">
       <h3>Dữ liệu</h3>
@@ -353,6 +369,7 @@ th{color:var(--muted);font-weight:700;font-size:12px}
 <nav class="bottom-nav">
   <div class="nav-item active" data-view="home"><div class="icon">🏠</div><div>Trang chủ</div></div>
   <div class="nav-item" data-view="list"><div class="icon">📋</div><div>Danh sách</div></div>
+  <div class="nav-item" data-view="debt"><div class="icon">💸</div><div>Công nợ</div></div>
   <div class="nav-item" data-view="form" id="navAdd"><div class="icon">➕</div><div>Thêm</div></div>
   <div class="nav-item" data-view="reports"><div class="icon">📊</div><div>Báo cáo</div></div>
   <div class="nav-item" data-view="ai"><div class="icon">🤖</div><div>AI</div></div>
@@ -381,7 +398,7 @@ const AD_CONFIG = {
   interstitial: true   // bật quảng cáo toàn màn hình
 };
 // =====================================================================
-let settings = { shopName:'', apiKey:'', baseUrl:'https://api.openai.com/v1', model:'gpt-4o-mini' };
+let settings = { shopName:'' };
 let currentView = 'home';
 let editingId = null;
 let chatHistory = [];
@@ -417,6 +434,7 @@ function showView(name){
   currentView=name;
   if(name==='home') renderHome();
   if(name==='list') renderList();
+  if(name==='debt') renderDebtList();
   if(name==='reports') renderReports();
   if(name==='settings') renderSettings();
   if(name==='form' && !editingId) resetForm();
@@ -485,6 +503,40 @@ function renderList(){
 document.getElementById('searchInput').addEventListener('input', renderList);
 document.getElementById('filterStatus').addEventListener('change', renderList);
 
+// ---------- Debt List ----------
+function renderDebtList(){
+  const q=(document.getElementById('debtSearch').value||'').trim().toLowerCase();
+  let filtered=records.filter(r=>debt(r)>0);
+  if(q){
+    filtered=filtered.filter(r=>{
+      const hay=[r.customerName,r.phone,r.imei,r.device].join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+  }
+  filtered.sort((a,b)=>debt(b)-debt(a));
+  const total=filtered.reduce((s,r)=>s+debt(r),0);
+  document.getElementById('debt-total').textContent=money(total);
+  document.getElementById('debt-count').textContent=filtered.length;
+  const c=document.getElementById('debt-list');
+  if(filtered.length===0){ c.innerHTML='<div class="empty"><div class="icon">🎉</div>Không có công nợ</div>'; return; }
+  c.innerHTML=filtered.map(r=>`
+    <div class="record-card" onclick="openDetail('${r.id}')">
+      <div class="top">
+        <div>
+          <div class="name">${esc(r.customerName)}</div>
+          <div class="meta">${esc(r.phone||'')} ${r.device?'• '+esc(r.device):''}</div>
+        </div>
+        <span class="chip ${STATUS[r.status].cls}">${STATUS[r.status].label}</span>
+      </div>
+      <div class="meta">IMEI: ${esc(r.imei||'-')}<br>Nhận: ${fmtDate(r.receivedDate)}</div>
+      <div class="row">
+        <div class="meta">Chi phí: ${money(r.cost)} • Đã thu: ${money(r.paid)}</div>
+        <div class="debt">${money(debt(r))}</div>
+      </div>
+    </div>`).join('');
+}
+document.getElementById('debtSearch').addEventListener('input', renderDebtList);
+
 // ---------- Form ----------
 function resetForm(){
   editingId=null;
@@ -493,8 +545,10 @@ function resetForm(){
   document.getElementById('f-received').value=today();
   document.getElementById('f-return').value='';
   document.getElementById('f-status').value='received';
+  document.getElementById('f-capital').value='';
   document.getElementById('f-cost').value='';
   document.getElementById('f-paid').value='';
+  document.getElementById('f-profit').value='';
   document.getElementById('formExtra').innerHTML='';
 }
 function openEdit(id){
@@ -512,8 +566,10 @@ function openEdit(id){
   document.getElementById('f-return').value=r.returnDate||'';
   document.getElementById('f-warranty').value=r.warranty||'';
   document.getElementById('f-status').value=r.status||'received';
+  document.getElementById('f-capital').value=r.capital||'';
   document.getElementById('f-cost').value=r.cost||'';
   document.getElementById('f-paid').value=r.paid||'';
+  document.getElementById('f-profit').value=((Number(r.cost)||0)-(Number(r.capital)||0));
   document.getElementById('f-notes').value=r.notes||'';
   // extra actions
   document.getElementById('formExtra').innerHTML=`<button class="btn btn-danger btn-block" id="btnDeleteRec">Xóa phiếu này</button>`;
@@ -534,6 +590,7 @@ document.getElementById('btnSave').addEventListener('click', ()=>{
     returnDate:document.getElementById('f-return').value,
     warranty:document.getElementById('f-warranty').value.trim(),
     status:document.getElementById('f-status').value,
+    capital:document.getElementById('f-capital').value,
     cost:document.getElementById('f-cost').value,
     paid:document.getElementById('f-paid').value,
     notes:document.getElementById('f-notes').value.trim(),
@@ -574,7 +631,9 @@ function openDetail(id){
       <div class="report-row"><span>📅 Ngày nhận</span><span>${fmtDate(r.receivedDate)}</span></div>
       <div class="report-row"><span>📅 Hạn trả</span><span>${fmtDate(r.returnDate)}</span></div>
       <div class="report-row"><span>🛡 Bảo hành</span><span>${esc(r.warranty||'-')}</span></div>
+      <div class="report-row"><span>📦 Vốn</span><span>${money(r.capital)}</span></div>
       <div class="report-row"><span>💰 Chi phí</span><span>${money(r.cost)}</span></div>
+      <div class="report-row"><span>📈 Lãi</span><span style="color:var(--success);font-weight:700">${money(profit(r))}</span></div>
       <div class="report-row"><span>✅ Đã thu</span><span>${money(r.paid)}</span></div>
       <div class="report-row"><span>📌 Công nợ</span><span style="color:var(--danger);font-weight:700">${money(d)}</span></div>
       <div class="report-row"><span>📝 Ghi chú</span><span style="text-align:right;max-width:60%">${esc(r.notes||'-')}</span></div>
@@ -592,6 +651,8 @@ function openDetail(id){
   showView('detail');
 }
 function quickStatus(id,st){ const r=records.find(x=>x.id===id); if(!r) return; r.status=st; r.updatedAt=new Date().toISOString(); saveRecords(); toast('Đã cập nhật trạng thái'); openDetail(id); }
+function calcProfit(){ const c=Number(document.getElementById('f-cost').value)||0; const v=Number(document.getElementById('f-capital').value)||0; document.getElementById('f-profit').value=c-v; }
+function profit(r){ return (Number(r.cost)||0)-(Number(r.capital)||0); }
 function deliverMachine(id){
   const r=records.find(x=>x.id===id); if(!r) return;
   const cost=Number(r.cost)||0;
@@ -618,10 +679,14 @@ function deliverMachine(id){
 function renderReports(){
   const debtSum=records.reduce((s,r)=>s+debt(r),0);
   const costSum=records.reduce((s,r)=>s+(Number(r.cost)||0),0);
+  const capitalSum=records.reduce((s,r)=>s+(Number(r.capital)||0),0);
+  const profitSum=records.reduce((s,r)=>s+profit(r),0);
   const paidSum=records.reduce((s,r)=>s+(Number(r.paid)||0),0);
   document.getElementById('rep-finance').innerHTML=`
+    <div class="report-row"><span>Tổng vốn</span><span>${money(capitalSum)}</span></div>
     <div class="report-row"><span>Tổng chi phí</span><span>${money(costSum)}</span></div>
-    <div class="report-row"><span>Đã thu</span><span style="color:var(--success)">${money(paidSum)}</span></div>
+    <div class="report-row"><span>Tổng lãi</span><span style="color:var(--success);font-weight:700">${money(profitSum)}</span></div>
+    <div class="report-row"><span>Đã thu (doanh thu)</span><span style="color:var(--success)">${money(paidSum)}</span></div>
     <div class="report-row"><span>Công nợ</span><span style="color:var(--danger);font-weight:700">${money(debtSum)}</span></div>
     <div class="report-row"><span>Tỉ lệ thu</span><span>${costSum?Math.round(paidSum/costSum*100):0}%</span></div>
   `;
@@ -657,15 +722,9 @@ function renderReports(){
 // ---------- Settings ----------
 function renderSettings(){
   document.getElementById('s-shopname').value=settings.shopName||'';
-  document.getElementById('s-apikey').value=settings.apiKey||'';
-  document.getElementById('s-baseurl').value=settings.baseUrl||'';
-  document.getElementById('s-model').value=settings.model||'';
 }
 document.getElementById('btnSaveSettings').addEventListener('click', ()=>{
   settings.shopName=document.getElementById('s-shopname').value.trim();
-  settings.apiKey=document.getElementById('s-apikey').value.trim();
-  settings.baseUrl=document.getElementById('s-baseurl').value.trim()||'https://api.openai.com/v1';
-  settings.model=document.getElementById('s-model').value.trim()||'gpt-4o-mini';
   saveSettings();
   toast('Đã lưu cài đặt');
   if(settings.shopName) document.getElementById('headerTitle').textContent=settings.shopName;
@@ -693,6 +752,7 @@ function mapImportedRow(row){
     returnDate: row['Hạn trả']||row['Han tra']||row['returnDate']||'',
     warranty: row['Bảo hành']||row['Bao hanh']||row['warranty']||'',
     status: status,
+    capital: row['Vốn (đ)']!=null?row['Vốn (đ)']:(row['capital']!=null?row['capital']:0),
     cost: row['Chi phí (đ)']!=null?row['Chi phí (đ)']:(row['cost']!=null?row['cost']:0),
     paid: row['Đã thu (đ)']!=null?row['Đã thu (đ)']:(row['paid']!=null?row['paid']:0),
     notes: row['Ghi chú']||row['Ghi chu']||row['notes']||'',
@@ -739,7 +799,9 @@ document.getElementById('btnExport').addEventListener('click', ()=>{
     'Hạn trả': r.returnDate||'',
     'Bảo hành': r.warranty||'',
     'Trạng thái': (STATUS[r.status]||{}).label||r.status||'',
+    'Vốn (đ)': Number(r.capital)||0,
     'Chi phí (đ)': Number(r.cost)||0,
+    'Lãi (đ)': profit(r),
     'Đã thu (đ)': Number(r.paid)||0,
     'Công nợ (đ)': debt(r),
     'Ghi chú': r.notes||''
@@ -800,6 +862,16 @@ function localAI(text){
     const debtSum=recs.reduce((s,r)=>s+debt(r),0);
     const paidSum=recs.reduce((s,r)=>s+(Number(r.paid)||0),0);
     return `📊 Tổng quan:\n• Tổng phiếu: ${total}\n• Đang sửa: ${active}\n• Sửa xong: ${done}\n• Đã trả: ${returned}\n• Công nợ: ${money(debtSum)}\n• Đã thu: ${money(paidSum)}`;
+  }
+  if(t.includes('lãi')||t.includes('lai')){
+    const profitSum=records.reduce((s,r)=>s+profit(r),0);
+    const capitalSum=records.reduce((s,r)=>s+(Number(r.capital)||0),0);
+    const costSum=records.reduce((s,r)=>s+(Number(r.cost)||0),0);
+    return `📈 Tổng lãi: ${money(profitSum)}\n• Tổng vốn: ${money(capitalSum)}\n• Tổng chi phí: ${money(costSum)}`;
+  }
+  if(t.includes('vốn')||t.includes('von')){
+    const capitalSum=records.reduce((s,r)=>s+(Number(r.capital)||0),0);
+    return `📦 Tổng vốn: ${money(capitalSum)}`;
   }
   if(t.includes('công nợ')){
     const debtSum=recs.reduce((s,r)=>s+debt(r),0);
@@ -863,34 +935,13 @@ function localAI(text){
   }
   return "Xin lỗi, tôi chưa hiểu. Gõ \"trợ giúp\" để xem các câu hỏi mẫu, hoặc cấu hình API key AI trong Cài đặt để dùng AI nâng cao.";
 }
-async function sendAI(){
+function sendAI(){
   const input=document.getElementById('chatInput');
   const text=input.value.trim();
   if(!text) return;
   input.value='';
   addMsg('user', text);
-  // try remote if key present
-  if(settings.apiKey){
-    try{
-      const msgs=[{role:'system',content:'Bạn là trợ lý quản lý công nợ cửa hàng sửa chữa. Trả lời ngắn gọn bằng tiếng Việt. Dữ liệu: '+JSON.stringify(records.map(r=>({name:r.customerName,phone:r.phone,device:r.device,imei:r.imei,status:r.status,cost:r.cost,paid:r.paid,debt:debt(r),received:r.receivedDate,return:r.returnDate})))}];
-      // include recent chat
-      chatHistory.slice(-6).forEach(m=>{ msgs.push({role: m.role==='user'?'user':'assistant', content:m.text}); });
-      msgs.push({role:'user',content:text});
-      const res=await fetch(settings.baseUrl.replace(/\/$/,'')+'/chat/completions',{
-        method:'POST',
-        headers:{'Content-Type':'application/json','Authorization':'Bearer '+settings.apiKey},
-        body:JSON.stringify({model:settings.model,messages:msgs,temperature:0.3})
-      });
-      if(!res.ok) throw new Error('HTTP '+res.status);
-      const data=await res.json();
-      const reply=data.choices?.[0]?.message?.content || 'Không có phản hồi.';
-      addMsg('ai', reply);
-      return;
-    }catch(err){
-      addMsg('ai', '⚠️ Lỗi gọi AI: '+err.message+'. Dùng AI nội bộ.');
-    }
-  }
-  // local fallback
+  // AI nội bộ (rule-based), không cần API key
   setTimeout(()=>addMsg('ai', localAI(text)), 200);
 }
 document.getElementById('btnSendChat').addEventListener('click', sendAI);
